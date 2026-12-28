@@ -4,6 +4,7 @@ $(document).ready(function() {
     let firstCard = null
     let matchedCount = 0
     let gameGeneration = 0
+    let selectedIndex = -1
     const LIST_ICON = [
         '🤩', '👌', '💖', '😾',
         '🎨', '🍔', '🍙', '🌹',
@@ -98,6 +99,12 @@ $(document).ready(function() {
         addCardTimer(card, tDelay)
     }
 
+    function renderSelection(show) {
+        $('#board .box').removeClass('selected')
+        if (show && selectedIndex >= 0) {
+            $('#board .box').eq(selectedIndex).addClass('selected')
+        }
+    }
 
     function openCard(card) {
         if(!card.length || card.hasClass('open') || card.hasClass('match') || card.data('matched')) return
@@ -146,14 +153,62 @@ $(document).ready(function() {
 
     $(document).on('click', '.card:not(.open):not(.match)', function() {
         const card = $(this)
+        selectedIndex = card.parent().index()
+        renderSelection(false)
         openCard(card)
     })
 
+    $(document).on('keydown', function(e) {
+        if (e.altKey || e.ctrlKey || e.metaKey) return
+        if (document.activeElement === document.getElementById('level')) return
+
+        const arrowCodes = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+        if (arrowCodes.includes(e.code)) {
+            e.preventDefault()
+            if (document.activeElement === document.getElementById('restart')) {
+                document.activeElement.blur()
+            }
+
+            if (selectedIndex < 0) {
+                selectedIndex = 0
+            } else {
+                let row = Math.floor(selectedIndex / board_size)
+                let col = selectedIndex % board_size
+
+                if (e.code === 'ArrowRight') col = (col + 1) % board_size
+                if (e.code === 'ArrowLeft') col = (col - 1 + board_size) % board_size
+                if (e.code === 'ArrowDown') row = (row + 1) % board_size
+                if (e.code === 'ArrowUp') row = (row - 1 + board_size) % board_size
+
+                selectedIndex = row * board_size + col
+            }
+
+            renderSelection(true)
+            return
+        }
+
+        if (e.code === 'Space') {
+            e.preventDefault()
+            if (document.activeElement === document.getElementById('restart')) {
+                document.activeElement.blur()
+            }
+
+            if (selectedIndex < 0) {
+                selectedIndex = 0
+                renderSelection(true)
+            }
+
+            const targetCard = $('#board .box').eq(selectedIndex).find('.card')
+            openCard(targetCard)
+        }
+    })
 
     $(document).on('click', '#restart', function() {
+        $(this).blur()
         gameGeneration++
         firstCard = null
         matchedCount = 0
+        selectedIndex = -1
         board_size = parseInt($('#level').val())
         timer = {
             hour: 0,
