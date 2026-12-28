@@ -1,7 +1,9 @@
 $(document).ready(function() {
     // init var
     const FLIP_TIMER = 300
-    let can_open = true
+    let firstCard = null
+    let matchedCount = 0
+    let gameGeneration = 0
     const LIST_ICON = [
         '🤩', '👌', '💖', '😾',
         '🎨', '🍔', '🍙', '🌹',
@@ -55,52 +57,103 @@ $(document).ready(function() {
     drawGrid(board_size)
 
 
-    let rand_array = [];
-    $(document).on('click', '.card:not(.open):not(.match)', function() {
-        if(!interval_timer) startTimer()
-        if(can_open) {
-            can_open = false
+    function clearCardTimers(card) {
+        const timers = card.data('timers') || []
+        timers.forEach((t) => clearTimeout(t))
+        card.data('timers', [])
+    }
 
-            let index_card = $(this).parent().index()
-            let card = $(this)
+    function addCardTimer(card, timerId) {
+        const timers = card.data('timers') || []
+        timers.push(timerId)
+        card.data('timers', timers)
+    }
+
+    function flipOpen(card, indexCard, gen) {
+        clearCardTimers(card)
+        card.addClass('open')
+        card.css('transform', 'rotateY(90deg)')
+
+        const tOpen = setTimeout(() => {
+            if (gen !== gameGeneration) return
+            card.html(card_icon_list[indexCard])
+            card.css('transform', 'rotateY(0deg)')
+        }, FLIP_TIMER)
+        addCardTimer(card, tOpen)
+    }
+
+    function scheduleFlipClose(card, delay, gen) {
+        const tDelay = setTimeout(() => {
+            if (gen !== gameGeneration || card.data('matched')) return
             card.css('transform', 'rotateY(90deg)')
-            
-            setTimeout(() => {
-                card.html(card_icon_list[index_card])
-                card.addClass('open')
+
+            const tClose = setTimeout(() => {
+                if (gen !== gameGeneration || card.data('matched')) return
+                card.html('')
                 card.css('transform', 'rotateY(0deg)')
-
-                setTimeout(() => {
-                    if($('.card.open').length > 1) {
-                        let check_icon = [];
-                        $('.card.open').each(function() {
-                            check_icon.push($(this).parent().index())
-                        })
-                        if(card_icon_list[check_icon[0]] === card_icon_list[check_icon[1]]) {
-                            $('.card.open').addClass('match')
-                            $('.card.open.match').removeClass('open');
-
-                            if($('.card.match').length === board_size**2) {
-                                clearInterval(interval_timer)
-                                alert('You win')
-                            }
-                        } else {
-                            $('.card.open').css('transform', 'rotateY(90deg)')
-                            setTimeout(() => {
-                                $('.card.open').html('')
-                                $('.card.open').css('transform', 'rotateY(0deg)')
-                                $('.card.open').removeClass('open')
-                            }, FLIP_TIMER)
-                        }
-                    }
-                    can_open = true
-                }, FLIP_TIMER)
-
+                card.removeClass('open')
             }, FLIP_TIMER)
+            addCardTimer(card, tClose)
+        }, delay)
+        addCardTimer(card, tDelay)
+    }
+
+
+    function openCard(card) {
+        if(!card.length || card.hasClass('open') || card.hasClass('match') || card.data('matched')) return
+        if(!interval_timer) startTimer()
+
+        const index_card = card.parent().index()
+        const gen = gameGeneration
+
+        flipOpen(card, index_card, gen)
+
+        if(!firstCard) {
+            firstCard = { card, index: index_card }
+            return
         }
+
+        const prev = firstCard
+        firstCard = null
+
+        if(card_icon_list[prev.index] === card_icon_list[index_card]) {
+            prev.card.data('matched', true)
+            card.data('matched', true)
+            matchedCount += 2
+
+            const isWin = matchedCount === board_size**2
+            if(isWin) {
+                clearInterval(interval_timer)
+                interval_timer = undefined
+            }
+
+            const tMatch = setTimeout(() => {
+                if (gen !== gameGeneration) return
+                prev.card.addClass('match').removeClass('open')
+                card.addClass('match').removeClass('open')
+
+                if(isWin) {
+                    alert('You win')
+                }
+            }, FLIP_TIMER)
+            addCardTimer(card, tMatch)
+        } else {
+            const closeDelay = FLIP_TIMER * 2
+            scheduleFlipClose(prev.card, closeDelay, gen)
+            scheduleFlipClose(card, closeDelay, gen)
+        }
+    }
+
+    $(document).on('click', '.card:not(.open):not(.match)', function() {
+        const card = $(this)
+        openCard(card)
     })
 
+
     $(document).on('click', '#restart', function() {
+        gameGeneration++
+        firstCard = null
+        matchedCount = 0
         board_size = parseInt($('#level').val())
         timer = {
             hour: 0,
