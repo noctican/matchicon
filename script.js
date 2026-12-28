@@ -133,7 +133,7 @@ $(document).ready(function() {
                 card.addClass('match').removeClass('open')
 
                 if(isWin) {
-                    alert('You win')
+                    toast.success('You win!')
                 }
             }, FLIP_TIMER)
             addCardTimer(card, tMatch)
